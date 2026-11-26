@@ -326,6 +326,41 @@ exports.updateCard = (req, res) => {
     });
   }
 
+  // 权限校验：已审核卡池（pass）仅 superadmin 可修改，其他状态任意登录用户可修改
+  const userIdentity = req.auth ? req.auth.identity : null;
+  const checkBookSql = "SELECT b.status AS book_status FROM cards c LEFT JOIN books b ON c.book_id = b.book_id WHERE c.card_id = ?";
+  db.query(checkBookSql, [card_id], (err, bookResults) => {
+    if (err) {
+      return res.send({
+        status: 500,
+        message: "数据库查询失败",
+        error: err,
+      });
+    }
+    if (bookResults.length === 0) {
+      return res.send({
+        status: 404,
+        message: "卡片不存在",
+      });
+    }
+    const book_status = bookResults[0].book_status;
+    if (book_status === 'pass' && userIdentity !== 'superadmin') {
+      return res.send({
+        status: 403,
+        message: "权限不足，已审核卡池的卡片仅超级管理员可修改",
+      });
+    }
+    if (!userIdentity) {
+      return res.send({
+        status: 401,
+        message: "未登录，无法修改卡片",
+      });
+    }
+
+    doUpdateCard();
+  });
+
+  function doUpdateCard() {
   const userAccount = getAccountFromRequest(req);
   let ownedCountUpdatePromise = null;
 
@@ -483,6 +518,7 @@ exports.updateCard = (req, res) => {
   } else {
     finishUpdate();
   }
+  } // end doUpdateCard
 };
 
 // 辅助函数：安全删除服务器上的文件
@@ -546,8 +582,11 @@ exports.deleteCard = (req, res) => {
     });
   }
 
-  // 1. 先查询卡片数据获取图片路径
-  const selectSql = "SELECT image_url, back_image_url FROM cards WHERE card_id = ?";
+  // 1. 先查询卡片数据获取图片路径和卡池状态
+  const selectSql = `SELECT c.image_url, c.back_image_url, b.status AS book_status 
+                     FROM cards c 
+                     LEFT JOIN books b ON c.book_id = b.book_id 
+                     WHERE c.card_id = ?`;
   db.query(selectSql, [card_id], (err, results) => {
     if (err) {
       return res.send({
@@ -563,7 +602,22 @@ exports.deleteCard = (req, res) => {
       });
     }
 
-    const { image_url, back_image_url } = results[0];
+    const { image_url, back_image_url, book_status } = results[0];
+
+    // 2. 权限校验：已审核卡池（pass）仅 superadmin 可删除，其他状态任意登录用户可删除
+    const userIdentity = req.auth ? req.auth.identity : null;
+    if (book_status === 'pass' && userIdentity !== 'superadmin') {
+      return res.send({
+        status: 403,
+        message: "权限不足，已审核卡池的卡片仅超级管理员可删除",
+      });
+    }
+    if (!userIdentity) {
+      return res.send({
+        status: 401,
+        message: "未登录，无法删除卡片",
+      });
+    }
 
     // 2. 执行删除卡片记录
     const deleteSql = "DELETE FROM cards WHERE card_id = ?";

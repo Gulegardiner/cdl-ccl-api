@@ -85,6 +85,7 @@ app.use(
       /^\/ccl-api\/message\/getMessageList/,
       /^\/ccl-api\/message\/getMessageDetail/,
       /^\/ccl-api\/updateLog\/getLogList/,
+      /^\/ccl-api\/poolUpdateLog\/getLogList/,
     ],
   })
 );
@@ -147,6 +148,10 @@ app.use("/ccl-api/message", messageRouter);
 // 更新日志路由
 const updateLogRouter = require("./routes/ccl-api/updateLog/updateLog");
 app.use("/ccl-api/updateLog", updateLogRouter);
+
+// 共建卡池更新日志路由
+const poolUpdateLogRouter = require("./routes/ccl-api/poolUpdateLog/poolUpdateLog");
+app.use("/ccl-api/poolUpdateLog", poolUpdateLogRouter);
 
 // 用户日志路由
 const userLogRouter = require("./routes/ccl-api/userLog/userLog");
